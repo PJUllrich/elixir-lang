@@ -13,11 +13,6 @@ defmodule Mix.Tasks.Test.Failures do
 
   This task reads the failure manifest without loading or running any tests.
   Use `mix test --failed` to rerun the recorded failures.
-
-  For a custom `:failures_manifest_path`, use `config :ex_unit` in your project's
-  Mix configuration, such as `config/test.exs` imported by `config/config.exs`.
-  Settings passed to `ExUnit.start/1` in `test/test_helper.exs` apply only during
-  the test run.
   """
 
   @impl true
