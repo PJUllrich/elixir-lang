@@ -74,8 +74,8 @@ defmodule ExUnit.FailuresManifest do
       :all ->
         :all
 
-      manifest ->
-        {manifest |> Map.values() |> MapSet.new(), manifest |> Map.keys() |> MapSet.new()}
+      failures ->
+        {MapSet.new(Map.values(failures)), MapSet.new(Map.keys(failures))}
     end
   end
 

@@ -28,7 +28,9 @@ defmodule Mix.Tasks.Test.Failures do
     shell = Mix.shell()
     shell.print_app()
 
-    case ExUnit.FailuresManifest.read(Mix.Tasks.Test.failures_manifest_path([])) do
+    manifest_path = Mix.Tasks.Test.failures_manifest_path()
+
+    case ExUnit.FailuresManifest.read(manifest_path) do
       :all ->
         shell.info("The test suite could not be loaded. Run mix test to see the error.")
 

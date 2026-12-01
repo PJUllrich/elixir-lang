@@ -992,7 +992,7 @@ defmodule Mix.Tasks.Test do
 
     opts
     |> Keyword.update(:exclude, value, &Enum.uniq(&1 ++ value))
-    |> Keyword.put_new_lazy(:failures_manifest_path, fn -> failures_manifest_path([]) end)
+    |> Keyword.put_new_lazy(:failures_manifest_path, &failures_manifest_path/0)
   end
 
   defp default_opts(opts) do
@@ -1043,13 +1043,11 @@ defmodule Mix.Tasks.Test do
     end
   end
 
-  @manifest_file_name ".mix_test_failures"
-
   @doc false
-  def failures_manifest_path(opts) do
+  def failures_manifest_path(opts \\ []) do
     opts[:failures_manifest_path] ||
       Application.get_env(:ex_unit, :failures_manifest_path) ||
-      Path.join(Mix.Project.manifest_path(), @manifest_file_name)
+      Path.join(Mix.Project.manifest_path(), ".mix_test_failures")
   end
 
   defp manifest_opts(opts) do
