@@ -45,7 +45,7 @@ defmodule Mix.Tasks.Test.Failures do
 
         failures
         |> Enum.map(fn {{module, name}, file} ->
-          "#{Path.relative_to(file, root)} (#{inspect(module)}: #{name})"
+          "#{Path.relative_to(file, root)} - #{name} (#{inspect(module)})"
         end)
         |> Enum.sort()
         |> Enum.each(&shell.info/1)

@@ -430,8 +430,8 @@ defmodule Mix.Tasks.TestTest do
         assert {output, 0} = mix_code(["test.failures"])
 
         assert String.split(output, os_newline(), trim: true) == [
-                 "test/only_failing_test_failed.exs (OnlyFailingTest: test fails)",
-                 "test/passing_and_failing_test_failed.exs (PassingAndFailingTest: test fails)"
+                 "test/only_failing_test_failed.exs - test fails (OnlyFailingTest)",
+                 "test/passing_and_failing_test_failed.exs - test fails (PassingAndFailingTest)"
                ]
 
         File.write!(file, contents)
@@ -462,8 +462,9 @@ defmodule Mix.Tasks.TestTest do
 
         apps = output |> String.split(os_newline(), trim: true) |> Enum.chunk_every(2)
 
-        assert ["==> bar", "apps/bar/test/bar_tests.exs (BarTest: test greets the world)"] in apps
-        assert ["==> foo", "apps/foo/test/foo_tests.exs (FooTest: test greets the world)"] in apps
+        assert ["==> bar", "apps/bar/test/bar_tests.exs - test greets the world (BarTest)"] in apps
+
+        assert ["==> foo", "apps/foo/test/foo_tests.exs - test greets the world (FooTest)"] in apps
       end)
     end
   end
