@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2021 The Elixir Team
+
+defmodule Mix.Tasks.Test.Failures do
+  use Mix.Task
+
+  @compile {:no_warn_undefined, ExUnit.FailuresManifest}
+  @shortdoc "Lists recorded test failures"
+  @recursive true
+
+  @moduledoc """
+  Lists tests that failed the last time they ran, along with their file paths.
+
+  This task reads the failure manifest without loading or running any tests.
+  Use `mix test --failed` to rerun the recorded failures.
+
+  For a custom `:failures_manifest_path`, use `config :ex_unit` in your project's
+  Mix configuration, such as `config/test.exs` imported by `config/config.exs`.
+  Settings passed to `ExUnit.start/1` in `test/test_helper.exs` apply only during
+  the test run.
+  """
+
+  @impl true
+  def run(_) do
+    _ = Mix.Project.get!()
+    Application.ensure_loaded(:ex_unit)
+
+    shell = Mix.shell()
+    shell.print_app()
+
+    case ExUnit.FailuresManifest.read(Mix.Tasks.Test.failures_manifest_path([])) do
+      :all ->
+        shell.info("The test suite could not be loaded. Run mix test to see the error.")
+
+      failures when map_size(failures) == 0 ->
+        shell.info("No test failures recorded")
+
+      failures ->
+        root =
+          if parent = Mix.Project.parent_umbrella_project_file(),
+            do: Path.dirname(parent),
+            else: File.cwd!()
+
+        failures
+        |> Enum.map(fn {{module, name}, file} ->
+          "#{Path.relative_to(file, root)} (#{inspect(module)}: #{name})"
+        end)
+        |> Enum.sort()
+        |> Enum.each(&shell.info/1)
+    end
+  end
+end

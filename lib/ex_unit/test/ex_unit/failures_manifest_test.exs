@@ -111,6 +111,18 @@ defmodule ExUnit.FailuresManifestTest do
 
   describe "update!/2" do
     @tag :tmp_dir
+    test "update! after fail_all! writes only new failures", context do
+      path = Path.join(context.tmp_dir, @manifest_path)
+      old_failure = new_test(@failed, %{context | module: OldFailure})
+      new_failure = new_test(@failed, context)
+
+      assert update!(put_test(new(), old_failure), path) == :ok
+      assert fail_all!(path) == :ok
+      assert update!(put_test(new(), new_failure), path) == :ok
+      assert read(path) == %{test_id(new_failure) => file(new_failure)}
+    end
+
+    @tag :tmp_dir
     test "stores a manifest that can later be read with read/1", context do
       manifest = non_blank_manifest(context)
 
@@ -173,6 +185,13 @@ defmodule ExUnit.FailuresManifestTest do
   end
 
   describe "read/1" do
+    @tag :tmp_dir
+    test "read returns :all after fail_all!", context do
+      path = Path.join(context.tmp_dir, @manifest_path)
+      assert fail_all!(path) == :ok
+      assert read(path) == :all
+    end
+
     @tag :tmp_dir
     test "returns a blank manifest when loading a file that does not exit", context do
       path = Path.join(context.tmp_dir, "missing.manifest")

@@ -140,6 +140,7 @@ defmodule Mix.Tasks.Test do
       Only has an effect when used with `--cover`
 
     * `--failed` - runs only tests that failed the last time they ran
+      (see `mix test.failures` to list recorded failures)
 
     * `--force` - forces compilation regardless of modification times
 
@@ -725,7 +726,7 @@ defmodule Mix.Tasks.Test do
     catch
       kind, reason ->
         # Also mark the whole suite as failed
-        file = get_manifest_path(opts)
+        file = failures_manifest_path(opts)
         ExUnit.Filters.fail_all!(file)
         :erlang.raise(kind, reason, __STACKTRACE__)
     else
@@ -991,7 +992,7 @@ defmodule Mix.Tasks.Test do
 
     opts
     |> Keyword.update(:exclude, value, &Enum.uniq(&1 ++ value))
-    |> Keyword.put_new_lazy(:failures_manifest_path, fn -> get_manifest_path([]) end)
+    |> Keyword.put_new_lazy(:failures_manifest_path, fn -> failures_manifest_path([]) end)
   end
 
   defp default_opts(opts) do
@@ -1044,14 +1045,15 @@ defmodule Mix.Tasks.Test do
 
   @manifest_file_name ".mix_test_failures"
 
-  defp get_manifest_path(opts) do
+  @doc false
+  def failures_manifest_path(opts) do
     opts[:failures_manifest_path] ||
       Application.get_env(:ex_unit, :failures_manifest_path) ||
       Path.join(Mix.Project.manifest_path(), @manifest_file_name)
   end
 
   defp manifest_opts(opts) do
-    manifest_file = get_manifest_path(opts)
+    manifest_file = failures_manifest_path(opts)
 
     if opts[:failed] do
       if opts[:stale] do

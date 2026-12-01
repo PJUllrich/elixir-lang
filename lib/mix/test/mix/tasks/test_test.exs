@@ -415,6 +415,59 @@ defmodule Mix.Tasks.TestTest do
     end
   end
 
+  describe "test.failures" do
+    test "lists recorded failures without loading the tests" do
+      in_fixture("test_failed", fn ->
+        assert {output, 0} = mix_code(["test.failures"])
+        assert String.trim(output) == "No test failures recorded"
+
+        assert mix(["test"]) =~ "Failed: 2 tests"
+
+        file = "test/only_failing_test_failed.exs"
+        contents = File.read!(file)
+        File.write!(file, "raise ~s(test file was loaded)")
+
+        assert {output, 0} = mix_code(["test.failures"])
+
+        assert String.split(output, os_newline(), trim: true) == [
+                 "test/only_failing_test_failed.exs (OnlyFailingTest: test fails)",
+                 "test/passing_and_failing_test_failed.exs (PassingAndFailingTest: test fails)"
+               ]
+
+        File.write!(file, contents)
+        assert mix(["test", "--failed"], [{"PASS_FAILING_TESTS", "true"}]) =~ "Result: 2 passed"
+        assert String.trim(mix(["test.failures"])) == "No test failures recorded"
+      end)
+    end
+
+    test "reports when the suite could not be loaded" do
+      in_fixture("test_failed", fn ->
+        File.write!("test/only_failing_test_failed.exs", "raise ~s(oops)")
+        assert mix(["test"]) =~ "** (RuntimeError) oops"
+
+        assert {output, 0} = mix_code(["test.failures"])
+
+        assert String.trim(output) ==
+                 "The test suite could not be loaded. Run mix test to see the error."
+      end)
+    end
+
+    test "lists umbrella failures under each app with paths relative to the umbrella root" do
+      in_fixture("umbrella_test", fn ->
+        fail_one_test_per_umbrella_app()
+
+        output = mix(["test"])
+        assert length(:binary.matches(output, "Failed: 1 test")) == 2
+        assert {output, 0} = mix_code(["test.failures"])
+
+        apps = output |> String.split(os_newline(), trim: true) |> Enum.chunk_every(2)
+
+        assert ["==> bar", "apps/bar/test/bar_tests.exs (BarTest: test greets the world)"] in apps
+        assert ["==> foo", "apps/foo/test/foo_tests.exs (FooTest: test greets the world)"] in apps
+      end)
+    end
+  end
+
   describe "--listen-on-stdin" do
     test "runs tests after input" do
       in_fixture("test_stale", fn ->
