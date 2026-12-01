@@ -332,6 +332,22 @@ defmodule Mix.Tasks.TestTest do
   end
 
   describe "--failed" do
+    test "reruns an umbrella app's failures from that app after a root run" do
+      in_fixture("umbrella_test", fn ->
+        fail_one_test_per_umbrella_app()
+        env = [{"MIX_BUILD_PATH", Path.expand("_build/test")}]
+
+        output = mix(["test"], env)
+        assert length(:binary.matches(output, "Failed: 1 test")) == 2
+
+        File.cd!("apps/foo", fn ->
+          output = mix(["test", "--failed"], env)
+          assert output =~ "Result: 0/1 passed"
+          assert output =~ "1) test greets the world (FooTest)"
+        end)
+      end)
+    end
+
     test "loads only files with failures and runs just the failures" do
       in_fixture("test_failed", fn ->
         loading_only_passing_test_msg = "loading OnlyPassingTest"
@@ -981,6 +997,14 @@ defmodule Mix.Tasks.TestTest do
       end)
     after
       System.delete_env("PASS_FAILING_TESTS")
+    end
+  end
+
+  defp fail_one_test_per_umbrella_app do
+    for app <- ["bar", "foo"] do
+      file = "apps/#{app}/test/#{app}_tests.exs"
+      contents = File.read!(file)
+      File.write!(file, String.replace(contents, "== :world", "== :unexpected"))
     end
   end
 
