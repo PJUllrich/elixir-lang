@@ -59,12 +59,12 @@ defmodule ExUnit.FailuresManifestTest do
 
     test "stores failed tests" do
       test = new_test(@failed)
-      assert put_test(new(), test) == {[], %{test_id(test) => file(test)}}
+      assert put_test(new(), test) == {[], %{test_id(test) => location(test)}}
     end
 
     test "stores invalid tests" do
       test = new_test(@invalid)
-      assert put_test(new(), test) == {[], %{test_id(test) => file(test)}}
+      assert put_test(new(), test) == {[], %{test_id(test) => location(test)}}
     end
 
     test "ignores skipped tests since we know nothing about their pass/fail status" do
@@ -85,17 +85,19 @@ defmodule ExUnit.FailuresManifestTest do
 
     test "stores passing test separately", context do
       test = %{context.failed_test | state: @passed}
-      assert put_test(context.manifest, test) == {[test_id(test)], %{test_id(test) => "file"}}
+
+      assert put_test(context.manifest, test) ==
+               {[test_id(test)], %{test_id(test) => {"file", 1}}}
     end
 
     test "stores failed tests, updating the stored file value", context do
-      test = %{context.failed_test | tags: %{file: "some-other-file"}}
-      assert put_test(context.manifest, test) == {[], %{test_id(test) => file(test)}}
+      test = %{context.failed_test | tags: %{file: "some-other-file", line: 2}}
+      assert put_test(context.manifest, test) == {[], %{test_id(test) => location(test)}}
     end
 
     test "stores invalid tests, updating the stored file value", context do
-      test = %{context.failed_test | tags: %{file: "some-other-file"}, state: @invalid}
-      assert put_test(context.manifest, test) == {[], %{test_id(test) => file(test)}}
+      test = %{context.failed_test | tags: %{file: "some-other-file", line: 2}, state: @invalid}
+      assert put_test(context.manifest, test) == {[], %{test_id(test) => location(test)}}
     end
 
     test "ignores skipped tests since we know nothing about their pass/fail status", context do
@@ -112,11 +114,12 @@ defmodule ExUnit.FailuresManifestTest do
   describe "update!/2" do
     @tag :tmp_dir
     test "stores a manifest that can later be read with read/1", context do
-      manifest = non_blank_manifest(context)
+      test = new_test(@failed, context)
 
       File.cd!(context.tmp_dir, fn ->
-        assert update!(manifest, @manifest_path) == :ok
-        assert read(@manifest_path) == elem(manifest, 1)
+        assert update!(put_test(new(), test), @manifest_path) == :ok
+        assert read(@manifest_path) == %{test_id(test) => file(test)}
+        assert read_locations(@manifest_path) == %{test_id(test) => location(test)}
       end)
     end
 
@@ -153,8 +156,27 @@ defmodule ExUnit.FailuresManifestTest do
 
       File.cd!(context.tmp_dir, fn ->
         update!(manifest, @manifest_path)
-        assert read(@manifest_path) == elem(manifest, 1)
+        assert read_locations(@manifest_path) == elem(manifest, 1)
       end)
+    end
+
+    @tag :tmp_dir
+    test "preserves legacy failures when updating the manifest", context do
+      previous_test = new_test(@failed, %{context | module: SomeUnloadedModule})
+      current_test = new_test(@failed, context)
+      path = Path.join(context.tmp_dir, @manifest_path)
+
+      File.write!(
+        path,
+        :erlang.term_to_binary({1, %{test_id(previous_test) => file(previous_test)}})
+      )
+
+      assert update!(put_test(new(), current_test), path) == :ok
+
+      assert read_locations(path) == %{
+               test_id(previous_test) => {file(previous_test), nil},
+               test_id(current_test) => location(current_test)
+             }
     end
 
     @tag :tmp_dir
@@ -213,7 +235,7 @@ defmodule ExUnit.FailuresManifestTest do
       state: state,
       module: context.module,
       name: context.test,
-      tags: %{file: context.file}
+      tags: %{file: context.file, line: context.line}
     }
   end
 
@@ -222,13 +244,15 @@ defmodule ExUnit.FailuresManifestTest do
       state: state,
       module: SomeMod,
       name: String.to_unsafe_atom("test #{System.unique_integer()}"),
-      tags: %{file: file}
+      tags: %{file: file, line: 1}
     }
   end
 
   defp test_id(test), do: {test.module, test.name}
 
   defp file(test), do: test.tags.file
+
+  defp location(test), do: {test.tags.file, test.tags.line}
 
   defp non_blank_manifest(context), do: new() |> put_test(new_test(@failed, context))
 end

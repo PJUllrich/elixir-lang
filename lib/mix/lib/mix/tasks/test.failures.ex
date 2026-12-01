@@ -9,9 +9,10 @@ defmodule Mix.Tasks.Test.Failures do
   @recursive true
 
   @moduledoc """
-  Lists tests that failed the last time they ran, along with their file paths.
+  Lists the locations of tests that failed the last time they ran.
 
   This task reads the failure manifest without loading or running any tests.
+  It prints `path:line` for each failure. Older manifests provide only the path.
   Use `mix test --failed` to rerun the recorded failures.
 
   For a custom `:failures_manifest_path`, use `config :ex_unit` in your project's
@@ -29,13 +30,12 @@ defmodule Mix.Tasks.Test.Failures do
 
     manifest_path = Mix.Tasks.Test.get_manifest_path([])
 
-    case ExUnit.FailuresManifest.read(manifest_path) do
+    case ExUnit.FailuresManifest.read_locations(manifest_path) do
+      :all ->
+        shell.info("The test suite could not be loaded. Run mix test to see the error.")
+
       failures when map_size(failures) == 0 ->
-        if ExUnit.FailuresManifest.info(manifest_path) == :all do
-          shell.info("The test suite could not be loaded. Run mix test to see the error.")
-        else
-          shell.info("No test failures recorded")
-        end
+        shell.info("No test failures recorded")
 
       failures ->
         root =
@@ -44,11 +44,13 @@ defmodule Mix.Tasks.Test.Failures do
             else: File.cwd!()
 
         failures
-        |> Enum.map(fn {{module, name}, file} ->
-          "#{Path.relative_to(file, root)} (#{inspect(module)}: #{name})"
-        end)
+        |> Map.values()
+        |> Enum.map(fn {file, line} -> {Path.relative_to(file, root), line} end)
         |> Enum.sort()
-        |> Enum.each(&shell.info/1)
+        |> Enum.each(fn
+          {file, nil} -> shell.info(file)
+          {file, line} -> shell.info("#{file}:#{line}")
+        end)
     end
   end
 end
