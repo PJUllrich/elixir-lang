@@ -23,12 +23,11 @@ defmodule Mix.Tasks.Test.Failures do
   @impl true
   def run(_) do
     _ = Mix.Project.get!()
-    Application.ensure_loaded(:ex_unit)
 
     shell = Mix.shell()
     shell.print_app()
 
-    manifest_path = Mix.Tasks.Test.failures_manifest_path()
+    manifest_path = Mix.Tasks.Test.get_manifest_path([])
 
     case ExUnit.FailuresManifest.read(manifest_path) do
       :all ->
