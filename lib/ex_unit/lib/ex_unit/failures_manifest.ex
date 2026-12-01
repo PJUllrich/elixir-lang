@@ -33,14 +33,9 @@ defmodule ExUnit.FailuresManifest do
 
   @spec update!(t, Path.t()) :: :ok
   def update!({passed, failed}, file) when is_binary(file) do
-    previous_failures =
-      case read(file) do
-        :all -> %{}
-        failures -> failures
-      end
-
     manifest =
-      previous_failures
+      file
+      |> read()
       |> prune_deleted_tests()
       |> Map.drop(passed)
       |> Map.merge(failed)
@@ -57,11 +52,10 @@ defmodule ExUnit.FailuresManifest do
     File.write!(file, binary)
   end
 
-  @spec read(Path.t()) :: failed | :all
+  @spec read(Path.t()) :: failed
   def read(file) when is_binary(file) do
     with {:ok, binary} <- File.read(file),
-         {:ok, {@manifest_vsn, manifest}} when is_map(manifest) or manifest == :all <-
-           safe_binary_to_term(binary) do
+         {:ok, {@manifest_vsn, %{} = manifest}} <- safe_binary_to_term(binary) do
       manifest
     else
       _ -> %{}
@@ -70,12 +64,17 @@ defmodule ExUnit.FailuresManifest do
 
   @spec info(Path.t()) :: {MapSet.t(Path.t()), MapSet.t(ExUnit.test_id())} | :all
   def info(file) when is_binary(file) do
-    case read(file) do
-      :all ->
-        :all
+    with {:ok, binary} <- File.read(file),
+         {:ok, {@manifest_vsn, manifest}} <- safe_binary_to_term(binary) do
+      case manifest do
+        :all ->
+          :all
 
-      manifest ->
-        {manifest |> Map.values() |> MapSet.new(), manifest |> Map.keys() |> MapSet.new()}
+        %{} ->
+          {manifest |> Map.values() |> MapSet.new(), manifest |> Map.keys() |> MapSet.new()}
+      end
+    else
+      _ -> {MapSet.new(), MapSet.new()}
     end
   end
 

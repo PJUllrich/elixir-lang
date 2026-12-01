@@ -30,11 +30,12 @@ defmodule Mix.Tasks.Test.Failures do
     manifest_path = Mix.Tasks.Test.get_manifest_path([])
 
     case ExUnit.FailuresManifest.read(manifest_path) do
-      :all ->
-        shell.info("The test suite could not be loaded. Run mix test to see the error.")
-
       failures when map_size(failures) == 0 ->
-        shell.info("No test failures recorded")
+        if ExUnit.FailuresManifest.info(manifest_path) == :all do
+          shell.info("The test suite could not be loaded. Run mix test to see the error.")
+        else
+          shell.info("No test failures recorded")
+        end
 
       failures ->
         root =
